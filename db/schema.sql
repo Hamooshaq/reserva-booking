@@ -1,0 +1,18 @@
+CREATE SCHEMA IF NOT EXISTS reserva;
+CREATE TABLE IF NOT EXISTS reserva.workspaces(id text PRIMARY KEY,created_at timestamptz NOT NULL DEFAULT now(),name text NOT NULL,timezone text NOT NULL DEFAULT 'Asia/Jakarta',open_min int NOT NULL DEFAULT 540,close_min int NOT NULL DEFAULT 1080,CHECK(open_min>=0 AND close_min<=1440 AND open_min<close_min));
+CREATE TABLE IF NOT EXISTS reserva.users(id text PRIMARY KEY,workspace_id text NOT NULL REFERENCES reserva.workspaces(id) ON DELETE CASCADE,email text NOT NULL,name text NOT NULL,role text NOT NULL CHECK(role IN ('admin','staff','customer')),password_hash text NOT NULL,UNIQUE(workspace_id,email),UNIQUE(workspace_id,id));
+CREATE TABLE IF NOT EXISTS reserva.sessions(hash text PRIMARY KEY,user_id text NOT NULL REFERENCES reserva.users(id) ON DELETE CASCADE,expires_at timestamptz NOT NULL);
+CREATE TABLE IF NOT EXISTS reserva.services(id text PRIMARY KEY,workspace_id text NOT NULL REFERENCES reserva.workspaces(id) ON DELETE CASCADE,name text NOT NULL,description text NOT NULL,price int NOT NULL CHECK(price>=0 AND price<=100000000),duration int NOT NULL CHECK(duration BETWEEN 15 AND 180 AND duration%15=0),active boolean NOT NULL DEFAULT true,UNIQUE(workspace_id,id));
+CREATE TABLE IF NOT EXISTS reserva.staff(id text PRIMARY KEY,workspace_id text NOT NULL REFERENCES reserva.workspaces(id) ON DELETE CASCADE,name text NOT NULL,specialty text NOT NULL,start_min int NOT NULL DEFAULT 540,end_min int NOT NULL DEFAULT 1080,days int[] NOT NULL DEFAULT '{1,2,3,4,5,6}',active boolean NOT NULL DEFAULT true,UNIQUE(workspace_id,id),CHECK(start_min>=0 AND end_min<=1440 AND start_min<end_min));
+CREATE TABLE IF NOT EXISTS reserva.customers(id text PRIMARY KEY,workspace_id text NOT NULL REFERENCES reserva.workspaces(id) ON DELETE CASCADE,user_id text,name text NOT NULL,email text NOT NULL,UNIQUE(workspace_id,id),FOREIGN KEY(workspace_id,user_id) REFERENCES reserva.users(workspace_id,id));
+CREATE TABLE IF NOT EXISTS reserva.appointments(id text PRIMARY KEY,workspace_id text NOT NULL REFERENCES reserva.workspaces(id) ON DELETE CASCADE,customer_id text NOT NULL,staff_id text NOT NULL,service_id text NOT NULL,starts_at timestamptz NOT NULL,ends_at timestamptz NOT NULL,price int NOT NULL CHECK(price>=0),status text NOT NULL DEFAULT 'confirmed' CHECK(status IN ('confirmed','completed','cancelled','no-show')),notes text NOT NULL DEFAULT '',created_at timestamptz NOT NULL DEFAULT now(),UNIQUE(workspace_id,id),CHECK(ends_at>starts_at),FOREIGN KEY(workspace_id,customer_id) REFERENCES reserva.customers(workspace_id,id),FOREIGN KEY(workspace_id,staff_id) REFERENCES reserva.staff(workspace_id,id),FOREIGN KEY(workspace_id,service_id) REFERENCES reserva.services(workspace_id,id));
+CREATE TABLE IF NOT EXISTS reserva.booking_slots(workspace_id text NOT NULL,staff_id text NOT NULL,slot timestamptz NOT NULL,appointment_id text NOT NULL,PRIMARY KEY(workspace_id,staff_id,slot),FOREIGN KEY(workspace_id,appointment_id) REFERENCES reserva.appointments(workspace_id,id) ON DELETE CASCADE,FOREIGN KEY(workspace_id,staff_id) REFERENCES reserva.staff(workspace_id,id));
+CREATE INDEX IF NOT EXISTS reserva_appointments_time ON reserva.appointments(workspace_id,starts_at);
+ALTER TABLE reserva.workspaces ENABLE ROW LEVEL SECURITY;
+ALTER TABLE reserva.users ENABLE ROW LEVEL SECURITY;
+ALTER TABLE reserva.sessions ENABLE ROW LEVEL SECURITY;
+ALTER TABLE reserva.services ENABLE ROW LEVEL SECURITY;
+ALTER TABLE reserva.staff ENABLE ROW LEVEL SECURITY;
+ALTER TABLE reserva.customers ENABLE ROW LEVEL SECURITY;
+ALTER TABLE reserva.appointments ENABLE ROW LEVEL SECURITY;
+ALTER TABLE reserva.booking_slots ENABLE ROW LEVEL SECURITY;
