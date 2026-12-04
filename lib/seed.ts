@@ -22,9 +22,30 @@ export async function initialize() {
 export async function createDemo() {
   await initialize();
   return transaction(async (db: Sql) => {
-    await db.query(
-      "DELETE FROM reserva.workspaces WHERE created_at<now()-interval '2 days'",
+    const expired = await db.query<{ id: string }>(
+      "SELECT id FROM reserva.workspaces WHERE created_at<now()-interval '2 days' ORDER BY id FOR UPDATE",
     );
+
+    const expiredIds = expired.rows.map((row) => row.id);
+
+    if (expiredIds.length > 0) {
+      await db.query(
+        "DELETE FROM reserva.booking_slots WHERE workspace_id = ANY($1::text[])",
+        [expiredIds],
+      );
+      await db.query(
+        "DELETE FROM reserva.appointments WHERE workspace_id = ANY($1::text[])",
+        [expiredIds],
+      );
+      await db.query(
+        "DELETE FROM reserva.customers WHERE workspace_id = ANY($1::text[])",
+        [expiredIds],
+      );
+      await db.query(
+        "DELETE FROM reserva.workspaces WHERE id = ANY($1::text[])",
+        [expiredIds],
+      );
+    }
     const count = await db.query(
       "SELECT count(*)::int AS count FROM reserva.workspaces",
     );
