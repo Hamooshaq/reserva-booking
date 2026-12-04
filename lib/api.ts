@@ -236,7 +236,11 @@ export async function handle(request: Request, path: string[]) {
     if (e instanceof AppError) return json({ error: e.message }, e.status);
     console.error(
       "reserva request failed",
-      e instanceof Error ? e.name : "Error",
+      {
+        name: e instanceof Error ? e.name : "Error",
+        code: (e as { code?: string })?.code ?? "UNKNOWN",
+        route: path[0] ?? "unknown",
+      },
     );
     return json(
       {
